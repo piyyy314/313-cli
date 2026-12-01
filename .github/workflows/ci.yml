@@ -61,35 +61,7 @@ jobs:
           fi
           mapfile -t changed_files < <(
             git diff --name-only --diff-filter=ACMRT "$base" "$GITHUB_SHA" |
-              grep -E '\\.(js|ts|json|yaml|yml|md)
-
-      - name: Unit, acceptance, and TAP tests
-        run: npm test
-
-  go:
-    name: Go CLI tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: cliv2
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
-        with:
-          go-version-file: cliv2/go.mod
-          cache: true
-          cache-dependency-path: cliv2/go.sum
-
-      - name: Run Go tests
-        run: go test ./...
- || true
+              grep -E '\.(js|ts|json|yaml|yml|md)$' || true
           )
           if (( ${#changed_files[@]} > 0 )); then
             npx prettier --check "${changed_files[@]}"
