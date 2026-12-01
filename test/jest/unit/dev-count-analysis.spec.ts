@@ -53,6 +53,16 @@ describe('cli dev count via git log analysis', () => {
     expectedContributoremails = uniqueEmails;
   }, testTimeout);
 
+  it('passes executable arguments without shell parsing', async () => {
+    const argument = 'literal; $(echo unsafe) && spaces';
+    const output = await execShell(
+      process.execPath,
+      ['-e', 'process.stdout.write(process.argv[1])', argument],
+      process.cwd(),
+    );
+    expect(output).toEqual(argument);
+  });
+
   it(
     'returns contributors',
     async () => {
