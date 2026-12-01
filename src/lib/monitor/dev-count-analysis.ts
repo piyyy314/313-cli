@@ -183,7 +183,7 @@ export function execShell(
   };
 
   return new Promise((resolve, reject) => {
-    execFile(file, tokens, options, (error, stdout, stderr) => {
+    execFile(file, args, options, (error, stdout, stderr) => {
       if (error) {
         const exitCode = error.code;
 
