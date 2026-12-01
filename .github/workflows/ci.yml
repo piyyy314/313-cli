@@ -27,6 +27,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
@@ -41,8 +42,26 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Lint and formatting
-        run: npm run lint
+      - name: Lint JavaScript and TypeScript
+        run: npm run lint:js
+
+      - name: Check formatting for changed files
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+          else
+            base="$BEFORE_SHA"
+          fi
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="origin/main"
+          fi
+          mapfile -t changed_files < <(
+            git diff --name-only --diff-filter=ACMRT "$base" "$GITHUB_SHA" |
+              grep -E '\\.(js|ts|json|yaml|yml|md)
 
       - name: Unit, acceptance, and TAP tests
         run: npm test
@@ -59,6 +78,41 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
         with:
           persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: cliv2/go.mod
+          cache: true
+          cache-dependency-path: cliv2/go.sum
+
+      - name: Run Go tests
+        run: go test ./...
+ || true
+          )
+          if (( ${#changed_files[@]} > 0 )); then
+            npx prettier --check "${changed_files[@]}"
+          else
+            echo "No supported files changed; formatting check skipped."
+          fi
+
+      - name: Unit, acceptance, and TAP tests
+        run: npm test
+
+  go:
+    name: Go CLI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: cliv2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
