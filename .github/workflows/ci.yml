@@ -42,6 +42,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Build local workspace packages
+        run: npm run build --workspaces
+
+      - name: Prepare binary deployment manifest
+        run: |
+          mkdir -p ts-binary-wrapper/src/generated
+          cp binary-deployments.json ts-binary-wrapper/src/generated/binary-deployments.json
+
       - name: Lint JavaScript and TypeScript
         run: npm run lint:js
 
@@ -70,6 +78,8 @@ jobs:
           fi
 
       - name: Unit, acceptance, and TAP tests
+        env:
+          SNYK_TOKEN: ci-test-token-not-valid
         run: npm test
 
   go:
