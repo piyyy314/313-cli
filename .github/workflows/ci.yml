@@ -53,6 +53,9 @@ jobs:
       - name: Lint JavaScript and TypeScript
         run: npm run lint:js
 
+      - name: Display Prettier-normalized workflow for repair
+        run: npx prettier .github/workflows/ci.yml
+
       - name: Check formatting for changed files
         env:
           BEFORE_SHA: ${{ github.event.before }}
