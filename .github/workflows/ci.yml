@@ -1,0 +1,117 @@
+name: 313 CLI CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Node.js ${{ matrix.node }} validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TEST_SNYK_TOKEN: ${{ secrets.TEST_SNYK_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install supported npm version
+        run: npm install --global npm@11.12.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build local workspace packages
+        run: npm run build --workspaces
+
+      - name: Prepare binary deployment manifest
+        run: |
+          mkdir -p ts-binary-wrapper/src/generated
+          cp binary-deployments.json ts-binary-wrapper/src/generated/binary-deployments.json
+
+      - name: Build CLI bundle
+        run: npm run build-cli:dev
+
+      - name: Lint JavaScript and TypeScript
+        run: npm run lint:js
+
+      - name: Check formatting for changed files
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
+            base="$PR_BASE_SHA"
+          else
+            base="$BEFORE_SHA"
+          fi
+          if [[ -z "$base" || "$base" =~ ^0+$ ]]; then
+            base="origin/main"
+          fi
+          mapfile -t changed_files < <(
+            git diff --name-only --diff-filter=ACMRT "$base" "$GITHUB_SHA" |
+              grep -E '\.(js|ts|json|yaml|yml|md)$' || true
+          )
+          if (( ${#changed_files[@]} > 0 )); then
+            npx prettier --check "${changed_files[@]}"
+          else
+            echo "No supported files changed; formatting check skipped."
+          fi
+
+      - name: Focused regression test (credential-free)
+        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts
+
+      - name: Full unit, acceptance, and TAP tests (trusted events only)
+        if: github.event_name != 'pull_request' && env.TEST_SNYK_TOKEN != ''
+        env:
+          TEST_SNYK_COMMAND: 'built-by-test-setup'
+        run: npm test
+
+      - name: Report full suite as skipped when no trusted test token is available
+        if: github.event_name == 'pull_request' || env.TEST_SNYK_TOKEN == ''
+        run: echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
+
+  go:
+    name: Go CLI tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: cliv2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: cliv2/go.mod
+          cache: true
+          cache-dependency-path: cliv2/go.sum
+
+      - name: Run Go tests
+        run: go test ./...

@@ -102,7 +102,7 @@ export async function getCodeTestResults(
       sessionToken: getAuthHeader(),
       source: 'snyk-cli',
       requestId,
-      org: sastSettings.org,
+      ...(sastSettings.org ? { org: sastSettings.org } : {}),
       orgId: config.orgId,
     },
     analysisOptions: {
