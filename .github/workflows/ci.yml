@@ -15,6 +15,8 @@ jobs:
     name: Node.js ${{ matrix.node }} validation
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      TEST_SNYK_TOKEN: ${{ secrets.TEST_SNYK_TOKEN }}
     strategy:
       fail-fast: false
       matrix:
@@ -39,13 +41,16 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build CLI and local workspace packages
-        run: npm run build
+      - name: Build local workspace packages
+        run: npm run build --workspaces
 
       - name: Prepare binary deployment manifest
         run: |
           mkdir -p ts-binary-wrapper/src/generated
           cp binary-deployments.json ts-binary-wrapper/src/generated/binary-deployments.json
+
+      - name: Build CLI bundle
+        run: npm run build-cli:dev
 
       - name: Lint JavaScript and TypeScript
         run: npm run lint:js
@@ -78,14 +83,13 @@ jobs:
         run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts
 
       - name: Full unit, acceptance, and TAP tests (trusted events only)
-        if: github.event_name != 'pull_request' && secrets.TEST_SNYK_TOKEN != ''
+        if: github.event_name != 'pull_request' && env.TEST_SNYK_TOKEN != ''
         env:
-          TEST_SNYK_TOKEN: ${{ secrets.TEST_SNYK_TOKEN }}
           TEST_SNYK_COMMAND: 'built-by-test-setup'
         run: npm test
 
       - name: Report full suite as skipped when no trusted test token is available
-        if: github.event_name == 'pull_request' || secrets.TEST_SNYK_TOKEN == ''
+        if: github.event_name == 'pull_request' || env.TEST_SNYK_TOKEN == ''
         run: echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
 
   go:
