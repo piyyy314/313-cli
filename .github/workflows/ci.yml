@@ -79,7 +79,7 @@ jobs:
 
       - name: Unit, acceptance, and TAP tests
         env:
-          SNYK_TOKEN: ci-test-token-not-valid
+          SNYK_CFG_API: ci-test-token-not-valid
         run: npm test
 
   go:
