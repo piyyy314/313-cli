@@ -11,8 +11,17 @@ export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
 
   const candidates = [
     process.env.npm_execpath,
-    path.join(path.dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
-  ].filter((candidate): candidate is string => Boolean(candidate));
+    path.join(
+      path.dirname(process.execPath),
+      'node_modules',
+      'npm',
+      'bin',
+      'npm-cli.js',
+    ),
+  ].filter(
+    (candidate): candidate is string =>
+      Boolean(candidate) && /npm-cli\\.(?:js|cjs)$/i.test(candidate),
+  );
 
   const npmCli = candidates.find((candidate) => fs.existsSync(candidate));
   if (!npmCli) {
