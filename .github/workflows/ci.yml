@@ -76,7 +76,7 @@ jobs:
 
       - name: Unit, acceptance, and TAP tests
         env:
-          SNYK_CFG_API: 'token 123456789'
+          SNYK_CFG_API: '123456789'
         run: npm test
 
   go:
