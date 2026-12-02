@@ -1,6 +1,38 @@
 import debugModule = require('debug');
 const debug = debugModule('snyk');
 import { execFile } from 'child_process';
+import * as fs from 'fs';
+import * as path from 'path';
+
+export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
+  if (process.platform !== 'win32') {
+    return {file: 'npm', prefixArgs: []};
+  }
+
+  const candidates = [
+    process.env.npm_execpath,
+    path.join(
+      path.dirname(process.execPath),
+      'node_modules',
+      'npm',
+      'bin',
+      'npm-cli.js',
+    ),
+  ].filter(
+    (candidate): candidate is string =>
+      Boolean(candidate) && /npm-cli\\.(?:js|cjs)$/i.test(candidate),
+  );
+
+  const npmCli = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!npmCli) {
+    throw new Error(
+      'Unable to locate npm-cli.js safely on Windows. Set npm_execpath to the npm CLI script path.',
+    );
+  }
+
+  // Invoke npm's JavaScript entry point with Node; never execute npm.cmd through a shell.
+  return {file: process.execPath, prefixArgs: [npmCli]};
+}
 
 export default function npm(
   method: string,
@@ -36,13 +68,20 @@ export default function npm(
       return resolve();
     }
 
-    // Use execFile with discrete argument arrays to prevent OS command injection
+    let invocation: {file: string; prefixArgs: string[]};
+    try {
+      invocation = resolveNpmInvocation();
+    } catch (error) {
+      return reject(error);
+    }
+
+    // Use Node + npm-cli.js on Windows and execFile on POSIX; no shell is invoked.
     execFile(
-      'npm',
-      args,
+      invocation.file,
+      [...invocation.prefixArgs, ...args],
       {
         cwd,
-        shell: process.platform === 'win32',
+        shell: false,
       },
       (error, stdout, stderr) => {
         if (error) {
@@ -66,13 +105,19 @@ export default function npm(
 
 export function getVersion() {
   return new Promise((resolve, reject) => {
-    // Use execFile with discrete argument arrays to prevent OS command injection
+    let invocation: {file: string; prefixArgs: string[]};
+    try {
+      invocation = resolveNpmInvocation();
+    } catch (error) {
+      return reject(error);
+    }
+
     execFile(
-      'npm',
-      ['--version'],
+      invocation.file,
+      [...invocation.prefixArgs, '--version'],
       {
         cwd: process.cwd(),
-        shell: process.platform === 'win32',
+        shell: false,
       },
       (error, stdout) => {
         if (error) {
