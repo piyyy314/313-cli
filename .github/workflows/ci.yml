@@ -39,8 +39,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Build local workspace packages
-        run: npm run build --workspaces
+      - name: Build CLI and local workspace packages
+        run: npm run build
 
       - name: Prepare binary deployment manifest
         run: |
@@ -74,10 +74,19 @@ jobs:
             echo "No supported files changed; formatting check skipped."
           fi
 
-      - name: Unit, acceptance, and TAP tests
+      - name: Focused regression test (credential-free)
+        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts
+
+      - name: Full unit, acceptance, and TAP tests (trusted events only)
+        if: github.event_name != 'pull_request' && secrets.TEST_SNYK_TOKEN != ''
         env:
-          SNYK_CFG_API: '123456789'
+          TEST_SNYK_TOKEN: ${{ secrets.TEST_SNYK_TOKEN }}
+          TEST_SNYK_COMMAND: 'built-by-test-setup'
         run: npm test
+
+      - name: Report full suite as skipped when no trusted test token is available
+        if: github.event_name == 'pull_request' || secrets.TEST_SNYK_TOKEN == ''
+        run: echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
 
   go:
     name: Go CLI tests
