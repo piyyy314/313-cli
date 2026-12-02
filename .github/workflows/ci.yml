@@ -2,6 +2,7 @@ name: 313 CLI CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -10,7 +11,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: 313-cli-ci-${{ github.workflow }}-${{ github.ref }}
+  group: 313-cli-ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -53,9 +54,6 @@ jobs:
       - name: Lint JavaScript and TypeScript
         run: npm run lint:js
 
-      - name: Display Prettier-normalized workflow for repair
-        run: npx prettier .github/workflows/ci.yml
-
       - name: Check formatting for changed files
         env:
           BEFORE_SHA: ${{ github.event.before }}
@@ -82,7 +80,7 @@ jobs:
 
       - name: Unit, acceptance, and TAP tests
         env:
-          SNYK_CFG_API: "token 123456789"
+          SNYK_CFG_API: 'token 123456789'
         run: npm test
 
   go:
