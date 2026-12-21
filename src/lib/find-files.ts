@@ -17,9 +17,12 @@ const debug = debugModule('snyk:find-files');
  *
  * @param path file path.
  */
-export async function readDirectory(path: string): Promise<string[]> {
+export async function readDirectory(
+  path: string,
+  options?: any,
+): Promise<any[]> {
   return await new Promise((resolve, reject) => {
-    fs.readdir(path, (err, files) => {
+    fs.readdir(path, options || {}, (err, files) => {
       if (err) {
         reject(err);
       }
@@ -49,8 +52,7 @@ interface FindFilesRes {
   allFilesFound: string[];
 }
 
-// ensure we ignore find against node_modules path, .build folder for swift, and .git
-const ignoreFolders = ['node_modules', '.build', '.git'];
+const ignoreFolders = ['.git', 'node_modules', '.build'];
 
 interface FindFilesConfig {
   path: string;
@@ -92,8 +94,8 @@ export async function find(findConfig: FindFilesConfig): Promise<FindFilesRes> {
   const found: string[] = [];
   const foundAll: string[] = [];
 
-  // ensure we never scan the ignored folders, even when one is the scan root
-  if (ignoreFolders.includes(pathLib.basename(config.path))) {
+  // ensure we ignore find against node_modules path and .build folder for swift.
+  if (ignoreFolders.includes(pathLib.basename(pathLib.resolve(config.path)))) {
     return { files: found, allFilesFound: foundAll };
   }
 
@@ -141,11 +143,6 @@ export async function find(findConfig: FindFilesConfig): Promise<FindFilesRes> {
   }
 }
 
-// Cache converted Sets using a WeakMap to avoid quadratic O(M * N) overhead
-// on recursive directory traversals. The Set conversion happens exactly once
-// per unique `excludePaths` array reference, keeping lookups O(1).
-const excludePathsSetCache = new WeakMap<string[], Set<string>>();
-
 export function isExcludedPath(
   resolvedPath: string,
   excludePaths: string[],
@@ -153,21 +150,11 @@ export function isExcludedPath(
   if (excludePaths.length === 0) {
     return false;
   }
-
-  let set = excludePathsSetCache.get(excludePaths);
-  if (!set) {
-    if (process.platform === 'win32') {
-      set = new Set(excludePaths.map((ep) => ep.toLowerCase()));
-    } else {
-      set = new Set(excludePaths);
-    }
-    excludePathsSetCache.set(excludePaths, set);
-  }
-
   if (process.platform === 'win32') {
-    return set.has(resolvedPath.toLowerCase());
+    const lowerPath = resolvedPath.toLowerCase();
+    return excludePaths.some((ep) => ep.toLowerCase() === lowerPath);
   }
-  return set.has(resolvedPath);
+  return excludePaths.includes(resolvedPath);
 }
 
 function findFile(path: string, filter: string[] = []): string | null {
@@ -186,19 +173,59 @@ async function findInDirectory(
   findConfig: FindFilesConfig,
 ): Promise<FindFilesRes> {
   const config: DefaultFindConfig = assign({}, defaultFindConfig, findConfig);
-  const files = await readDirectory(config.path);
-  const toFind = files
-    .filter((file) => !config.ignore.includes(file))
-    .map((file) => pathLib.resolve(config.path, file))
+  // `find` decrements the depth before entering this function. A negative
+  // value therefore means the root itself is outside the requested depth.
+  if (config.levelsDeep < 0) {
+    return { files: [], allFilesFound: [] };
+  }
+  // Perform directory reading with file types to distinguish files from directories without stat calls.
+  // This drastically reduces I/O calls (stats) when recursing through directories.
+  const dirents: fs.Dirent[] = await readDirectory(config.path, {
+    withFileTypes: true,
+  });
+
+  const toFind = dirents
+    .filter((dirent) => !config.ignore.includes(dirent.name))
+    .map((dirent) => {
+      const resolvedPath = pathLib.resolve(config.path, dirent.name);
+      return { dirent, resolvedPath };
+    })
     .filter(
-      (resolvedPath) => !isExcludedPath(resolvedPath, config.excludePaths),
+      ({ resolvedPath }) => !isExcludedPath(resolvedPath, config.excludePaths),
     )
-    .map((resolvedPath) => {
-      if (!fs.existsSync(resolvedPath)) {
-        debug('File does not seem to exist, skipping: ', resolvedPath);
-        return { files: [], allFilesFound: [] };
+    .map(async ({ dirent, resolvedPath }) => {
+      try {
+        let isDirectory = dirent.isDirectory();
+        let isFile = dirent.isFile();
+
+        // If the entry is a symbolic link, we must resolve it via fs.stat to find out its actual type.
+        if (dirent.isSymbolicLink()) {
+          const stats = await getStats(resolvedPath);
+          isDirectory = stats.isDirectory();
+          isFile = stats.isFile();
+        }
+
+        if (isDirectory) {
+          // If it is a directory, continue searching inside it recursively if levelsDeep permits.
+          if (config.levelsDeep <= 0) {
+            return { files: [], allFilesFound: [] };
+          }
+          return find({ ...config, path: resolvedPath });
+        } else if (isFile) {
+          // Verify that file exists (or resolved symlink file exists)
+          if (!fs.existsSync(resolvedPath)) {
+            debug('File does not seem to exist, skipping: ', resolvedPath);
+            return { files: [], allFilesFound: [] };
+          }
+          const fileFound = findFile(resolvedPath, config.filter);
+          if (fileFound) {
+            return { files: [fileFound], allFilesFound: [fileFound] };
+          }
+        }
+      } catch (err) {
+        debug('Error processing directory entry:', resolvedPath, err);
       }
-      return find({ ...config, path: resolvedPath });
+      return { files: [], allFilesFound: [] };
     });
 
   const found = await Promise.all(toFind);
