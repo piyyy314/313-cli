@@ -42,6 +42,25 @@ describe('find() ignored folders', () => {
     fs.rmSync(workspace, { recursive: true, force: true });
   });
 
+  it('returns no files when levelsDeep is zero', async () => {
+    const { files, allFilesFound } = await find({
+      path: workspace,
+      levelsDeep: 0,
+    });
+
+    expect(files).toEqual([]);
+    expect(allFilesFound).toEqual([]);
+  });
+
+  it('includes immediate files but does not recurse when levelsDeep is one', async () => {
+    const immediate = pathLib.join(workspace, 'package.json');
+    const nested = pathLib.join(workspace, 'my_node_modules', 'package.json');
+    const { allFilesFound } = await find({ path: workspace, levelsDeep: 1 });
+
+    expect(allFilesFound).toContain(immediate);
+    expect(allFilesFound).not.toContain(nested);
+  });
+
   it('does not traverse ignored folders', async () => {
     const { allFilesFound } = await find({ path: workspace, levelsDeep: 6 });
 
