@@ -1,5 +1,5 @@
 import * as Debug from 'debug';
-import { execFile } from 'child_process';
+import spawn = require('cross-spawn');
 import { CustomError } from './errors';
 
 const debug = Debug('snyk');
@@ -32,31 +32,37 @@ export function yarn(
       return resolve();
     }
 
-    // Use execFile with discrete argument arrays to prevent OS command injection
-    execFile(
-      'yarn',
-      args,
-      {
-        cwd,
-        shell: process.platform === 'win32',
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          return reject(error);
-        }
+    // cross-spawn resolves Windows .cmd shims without enabling a shell. Keep
+    // shell:false so package names/flags remain literal argv on every platform.
+    const child = spawn('yarn', args, {
+      cwd,
+      shell: false,
+      stdio: 'pipe',
+    });
+    let stderr = '';
 
-        if (stderr.indexOf('ERR!') !== -1) {
-          console.error(stderr.trim());
-          const e = new CustomError('Yarn update issues: ' + stderr.trim());
-          e.strCode = 'FAIL_UPDATE';
-          e.code = 422;
-          return reject(e);
-        }
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', (chunk: string) => {
+      stderr += chunk;
+    });
 
-        debug('yarn %s complete', method);
+    child.once('error', reject);
+    child.once('close', (code, signal) => {
+      if (stderr.indexOf('ERR!') !== -1) {
+        console.error(stderr.trim());
+        const e = new CustomError('Yarn update issues: ' + stderr.trim());
+        e.strCode = 'FAIL_UPDATE';
+        e.code = 422;
+        return reject(e);
+      }
 
-        resolve();
-      },
-    );
+      if (code !== 0) {
+        const detail = stderr.trim() || `yarn exited with code ${code ?? signal ?? 'unknown'}`;
+        return reject(new Error(detail));
+      }
+
+      debug('yarn %s complete', method);
+      resolve();
+    });
   });
 }
