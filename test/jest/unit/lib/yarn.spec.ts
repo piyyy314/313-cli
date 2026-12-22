@@ -1,6 +1,6 @@
 import { EventEmitter } from 'events';
 import { PassThrough } from 'stream';
-import spawn = require('cross-spawn');
+import { spawn } from 'cross-spawn';
 import { yarn } from '../../../../src/lib/yarn';
 
 jest.mock('cross-spawn');
@@ -23,7 +23,11 @@ describe('yarn command execution', () => {
     const child = createChildProcess();
     mockedSpawn.mockReturnValue(child);
 
-    const args = ['add', 'package; touch /tmp/should-not-run', '--registry=https://example.test/a&b'];
+    const args = [
+      'add',
+      'package; touch /tmp/should-not-run',
+      '--registry=https://example.test/a&b',
+    ];
     const result = yarn('add', args.slice(1), true, '/tmp/project', []);
 
     expect(mockedSpawn).toHaveBeenCalledWith(
@@ -40,8 +44,34 @@ describe('yarn command execution', () => {
     await expect(result).resolves.toBeUndefined();
   });
 
+  it('drains stdout so verbose Yarn output cannot block process completion', async () => {
+    const child = createChildProcess();
+    mockedSpawn.mockReturnValue(child);
+
+    const result = yarn('add', ['example'], true, '/tmp/project', []);
+    expect(child.stdout.readableFlowing).toBe(true);
+    child.stdout.write('verbose yarn output\n');
+    child.emit('close', 0, null);
+
+    await expect(result).resolves.toBeUndefined();
+  });
+
+  it('bounds captured stderr while preserving the most recent diagnostic', async () => {
+    const child = createChildProcess();
+    mockedSpawn.mockReturnValue(child);
+
+    const result = yarn('add', ['example'], true, '/tmp/project', []);
+    child.stderr.write('x'.repeat(70 * 1024));
+    child.stderr.write('\nERR! final diagnostic');
+    child.emit('close', 0, null);
+
+    await expect(result).rejects.toThrow('ERR! final diagnostic');
+  });
+
   it('does not spawn in dry-run mode', async () => {
-    await expect(yarn('add', ['example'], false, '/tmp/project', [])).resolves.toBeUndefined();
+    await expect(
+      yarn('add', ['example'], false, '/tmp/project', []),
+    ).resolves.toBeUndefined();
     expect(mockedSpawn).not.toHaveBeenCalled();
   });
 
