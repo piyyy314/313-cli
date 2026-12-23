@@ -84,4 +84,14 @@ describe('yarn command execution', () => {
 
     await expect(result).rejects.toThrow('yarn exited with code 1');
   });
+  it('rejects when the platform cannot start the Yarn executable', async () => {
+    const child = createChildProcess();
+    mockedSpawn.mockReturnValue(child);
+
+    const result = yarn('add', ['example'], true, '/tmp/project', []);
+    child.emit('error', new Error('spawn ENOENT'));
+
+    await expect(result).rejects.toThrow('spawn ENOENT');
+  });
+
 });
