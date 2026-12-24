@@ -80,7 +80,7 @@ jobs:
           fi
 
       - name: Focused regression test (credential-free)
-        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts
+        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts test/jest/unit/lib/yarn.spec.ts
 
       - name: Full unit, acceptance, and TAP tests (trusted events only)
         if: github.event_name != 'pull_request' && env.TEST_SNYK_TOKEN != ''
