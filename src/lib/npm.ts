@@ -4,9 +4,9 @@ import { execFile } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
-export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
+export function resolveNpmInvocation(): { file: string; prefixArgs: string[] } {
   if (process.platform !== 'win32') {
-    return {file: 'npm', prefixArgs: []};
+    return { file: 'npm', prefixArgs: [] };
   }
 
   const candidates = [
@@ -20,7 +20,9 @@ export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
     ),
   ].filter(
     (candidate): candidate is string =>
-      Boolean(candidate) && /npm-cli\.(?:js|cjs)$/i.test(candidate),
+      typeof candidate === 'string' &&
+      candidate.length > 0 &&
+      /npm-cli\.(?:js|cjs)$/i.test(candidate),
   );
 
   const npmCli = candidates.find((candidate) => fs.existsSync(candidate));
@@ -31,7 +33,7 @@ export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
   }
 
   // Invoke npm's JavaScript entry point with Node; never execute npm.cmd through a shell.
-  return {file: process.execPath, prefixArgs: [npmCli]};
+  return { file: process.execPath, prefixArgs: [npmCli] };
 }
 
 export default function npm(
@@ -68,7 +70,7 @@ export default function npm(
       return resolve();
     }
 
-    let invocation: {file: string; prefixArgs: string[]};
+    let invocation: { file: string; prefixArgs: string[] };
     try {
       invocation = resolveNpmInvocation();
     } catch (error) {
@@ -105,7 +107,7 @@ export default function npm(
 
 export function getVersion() {
   return new Promise((resolve, reject) => {
-    let invocation: {file: string; prefixArgs: string[]};
+    let invocation: { file: string; prefixArgs: string[] };
     try {
       invocation = resolveNpmInvocation();
     } catch (error) {

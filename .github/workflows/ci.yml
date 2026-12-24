@@ -80,7 +80,7 @@ jobs:
           fi
 
       - name: Focused regression test (credential-free)
-        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts
+        run: npx jest --runInBand test/jest/unit/dev-count-analysis.spec.ts test/jest/unit/lib/yarn.spec.ts
 
       - name: Full unit, acceptance, and TAP tests (trusted events only)
         if: github.event_name != 'pull_request' && env.TEST_SNYK_TOKEN != ''
@@ -90,7 +90,8 @@ jobs:
 
       - name: Report full suite as skipped when no trusted test token is available
         if: github.event_name == 'pull_request' || env.TEST_SNYK_TOKEN == ''
-        run: echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
+        run: |
+          echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
 
   go:
     name: Go CLI tests
