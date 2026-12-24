@@ -59,13 +59,34 @@ describe('yarn command execution', () => {
   it('bounds captured stderr while preserving the most recent diagnostic', async () => {
     const child = createChildProcess();
     mockedSpawn.mockReturnValue(child);
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
 
     const result = yarn('add', ['example'], true, '/tmp/project', []);
     child.stderr.write('x'.repeat(70 * 1024));
     child.stderr.write('\nERR! final diagnostic');
     child.emit('close', 0, null);
 
-    await expect(result).rejects.toThrow('ERR! final diagnostic');
+    const error = await result.catch((value) => value as Error);
+    expect(error.message).toContain('ERR! final diagnostic');
+    expect(error.message.length).toBeLessThanOrEqual(64 * 1024 + 40);
+    errorSpy.mockRestore();
+  });
+
+  it('keeps ERR! detection after the marker leaves the bounded stderr tail', async () => {
+    const child = createChildProcess();
+    mockedSpawn.mockReturnValue(child);
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const result = yarn('add', ['example'], true, '/tmp/project', []);
+    child.stderr.write('ER');
+    child.stderr.write('R! early diagnostic\\n');
+    child.stderr.write('x'.repeat(70 * 1024));
+    child.emit('close', 0, null);
+
+    const error = await result.catch((value) => value as Error);
+    expect(error).toMatchObject({ strCode: 'FAIL_UPDATE', code: 422 });
+    expect(error.message.length).toBeLessThanOrEqual(64 * 1024 + 40);
+    errorSpy.mockRestore();
   });
 
   it('does not spawn in dry-run mode', async () => {
