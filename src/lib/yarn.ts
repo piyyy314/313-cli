@@ -40,6 +40,8 @@ export function yarn(
       stdio: 'pipe',
     });
     let stderr = '';
+    let stderrMarkerOverlap = '';
+    let stderrContainsErrMarker = false;
     const maxCapturedStderr = 64 * 1024;
 
     // Always drain stdout: leaving a piped child stream unread can fill the OS
@@ -49,12 +51,17 @@ export function yarn(
 
     child.stderr?.setEncoding('utf8');
     child.stderr?.on('data', (chunk: string) => {
+      const markerWindow = stderrMarkerOverlap + chunk;
+      if (markerWindow.includes('ERR!')) {
+        stderrContainsErrMarker = true;
+      }
+      stderrMarkerOverlap = markerWindow.slice(-3);
       stderr = (stderr + chunk).slice(-maxCapturedStderr);
     });
 
     child.once('error', reject);
     child.once('close', (code, signal) => {
-      if (stderr.indexOf('ERR!') !== -1) {
+      if (stderrContainsErrMarker) {
         console.error(stderr.trim());
         const e = new CustomError('Yarn update issues: ' + stderr.trim());
         e.strCode = 'FAIL_UPDATE';
