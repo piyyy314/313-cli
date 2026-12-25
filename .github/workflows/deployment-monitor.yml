@@ -235,33 +235,8 @@ jobs:
             ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
             ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
 
-  monitor_snyk_images:
-    name: 'deployment: snyk-images (snyk/snyk:linux)'
-    runs-on: ubuntu-latest
-    needs: create_version_dir
-    container:
-      image: snyk/snyk:linux
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          path: ${{ env.SNYK_VERSION_DIR }}
-      - name: Install curl and GPG
-        run: apt-get update && apt-get install -y curl gnupg
-      - name: Capture version and shasum metadata
-        env:
-          SNYK_VERSION_DIR: ${{ env.SNYK_VERSION_DIR }}
-          METADATA_SUFFIX: ${{ github.job }}
-          SOURCE: snyk-images
-          MANIFEST_MODE: experimental
-        run: bash .github/scripts/deployment-monitor/capture-linux-metadata.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: snyk-version-${{ github.job }}
-          path: |
-            ${{ env.SNYK_VERSION_DIR }}/snyk-version-${{ github.job }}.txt
-            ${{ env.SNYK_VERSION_DIR }}/snyk-metadata-${{ github.job }}.json
-
+  # Snyk's legacy CLI Docker images were deprecated and are no longer maintained.
+  # Stable/preview CLI binaries are validated against Snyk's signed manifests above.
   compare_versions:
     name: 'Compare Snyk Versions'
     runs-on: ubuntu-latest
@@ -271,7 +246,6 @@ jobs:
         monitor_homebrew,
         monitor_scoop,
         monitor_npm,
-        monitor_snyk_images,
         verify_manifests,
         verify_experimental_manifest,
       ]
@@ -337,7 +311,12 @@ jobs:
     needs: compare_versions
     runs-on: ubuntu-latest
     steps:
+      - name: Warn when Slack notification is not configured
+        if: ${{ secrets.SLACK_BOT_TOKEN == '' || secrets.SLACK_CLI_ALERTS_CHANNEL_ID == '' }}
+        run: echo "::warning::Slack alert skipped because SLACK_BOT_TOKEN or SLACK_CLI_ALERTS_CHANNEL_ID is not configured."
+
       - name: Post a message in a channel
+        if: ${{ secrets.SLACK_BOT_TOKEN != '' && secrets.SLACK_CLI_ALERTS_CHANNEL_ID != '' }}
         uses: slackapi/slack-github-action@v2.1.0
         with:
           method: chat.postMessage
