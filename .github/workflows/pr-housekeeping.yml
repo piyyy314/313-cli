@@ -11,7 +11,7 @@ jobs:
     name: 'Label and close stale PRs after no activity for a long time'
     steps:
       - name: 'Close stale PRs'
-        uses: actions/stale@v9.1.0
+        uses: actions/stale@v11.0.0
         with:
           stale-pr-label: Stale
           days-before-stale: 30
