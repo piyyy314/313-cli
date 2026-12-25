@@ -42,7 +42,7 @@ jobs:
         base_url: [static.snyk.io, downloads.snyk.io]
         channel: [stable, preview]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: sudo apt update && sudo apt install -y curl
       - uses: actions/download-artifact@v4
@@ -84,7 +84,7 @@ jobs:
     runs-on: macos-latest
     needs: create_version_dir
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
@@ -206,7 +206,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: create_version_dir
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version: '1.27.3'
@@ -250,7 +250,7 @@ jobs:
         verify_experimental_manifest,
       ]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/download-artifact@v4
         with:
           pattern: snyk-version-*

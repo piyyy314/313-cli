@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout user-docs repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: snyk/user-docs
           path: user-docs
@@ -22,7 +22,7 @@ jobs:
           ref: main
 
       - name: Checkout cli repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: snyk/cli
           path: cli
