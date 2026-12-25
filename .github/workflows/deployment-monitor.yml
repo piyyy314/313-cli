@@ -85,7 +85,7 @@ jobs:
     needs: create_version_dir
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27.3'
       - uses: actions/download-artifact@v4
@@ -207,7 +207,7 @@ jobs:
     needs: create_version_dir
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27.3'
       - uses: actions/download-artifact@v4
@@ -260,7 +260,7 @@ jobs:
         env:
           SNYK_VERSION_DIR: ${{ env.SNYK_VERSION_DIR }}
         run: bash .github/scripts/deployment-monitor/compare-snyk-versions.sh
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version: '1.27.3'
       - name: Compare CDN shasums
