@@ -90,7 +90,8 @@ jobs:
 
       - name: Report full suite as skipped when no trusted test token is available
         if: github.event_name == 'pull_request' || env.TEST_SNYK_TOKEN == ''
-        run: echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
+        run: |
+          echo 'Full integration/acceptance suite skipped: TEST_SNYK_TOKEN is not available to this event. The credential-free regression test, build, lint, and Go tests still run.'
 
   go:
     name: Go CLI tests
