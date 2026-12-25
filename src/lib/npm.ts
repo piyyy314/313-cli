@@ -20,7 +20,9 @@ export function resolveNpmInvocation(): {file: string; prefixArgs: string[]} {
     ),
   ].filter(
     (candidate): candidate is string =>
-      Boolean(candidate) && /npm-cli\.(?:js|cjs)$/i.test(candidate),
+      typeof candidate === 'string' &&
+      candidate.length > 0 &&
+      /npm-cli\.(?:js|cjs)$/i.test(candidate),
   );
 
   const npmCli = candidates.find((candidate) => fs.existsSync(candidate));
