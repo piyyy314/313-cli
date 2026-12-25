@@ -310,19 +310,22 @@ jobs:
     name: 'Do a Slack notification on failure'
     needs: compare_versions
     runs-on: ubuntu-latest
+    env:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+      SLACK_CHANNEL: ${{ secrets.SLACK_CLI_ALERTS_CHANNEL_ID }}
     steps:
       - name: Warn when Slack notification is not configured
-        if: ${{ secrets.SLACK_BOT_TOKEN == '' || secrets.SLACK_CLI_ALERTS_CHANNEL_ID == '' }}
+        if: ${{ env.SLACK_BOT_TOKEN == '' || env.SLACK_CHANNEL == '' }}
         run: echo "::warning::Slack alert skipped because SLACK_BOT_TOKEN or SLACK_CLI_ALERTS_CHANNEL_ID is not configured."
 
       - name: Post a message in a channel
-        if: ${{ secrets.SLACK_BOT_TOKEN != '' && secrets.SLACK_CLI_ALERTS_CHANNEL_ID != '' }}
+        if: ${{ env.SLACK_BOT_TOKEN != '' && env.SLACK_CHANNEL != '' }}
         uses: slackapi/slack-github-action@v2.1.0
         with:
           method: chat.postMessage
-          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          token: ${{ env.SLACK_BOT_TOKEN }}
           payload: |
-            channel: ${{ secrets.SLACK_CLI_ALERTS_CHANNEL_ID }}
+            channel: ${{ env.SLACK_CHANNEL }}
             text: ":red_circle: *Deployment Monitor Failed!*"
             blocks:
               - type: "header"
